@@ -1,0 +1,16 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP
+        run: |
+          find . -name '*.php' -print0 | xargs -0 -n1 php -l
+          php tests/access.php
+          php tests/releases.php
+      - name: JavaScript
+        run: find public -name '*.js' -print0 | xargs -0 -n1 node --check

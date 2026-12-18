@@ -1,0 +1,8 @@
+NETWORLD QR Personal
+Copyright 2026 NETWORLD
+Original project code is distributed under Apache-2.0.
+
+Third-party QR components in public/assets/vendor/
+QRCode for JavaScript, Copyright (c) 2009 Kazuhiko Arase (MIT, QRCode-MIT.txt).
+qrcode-terminal (Apache-2.0, qrcode-terminal-LICENSE.txt).
+This distribution includes adaptations for browser use. Keep the original notices.

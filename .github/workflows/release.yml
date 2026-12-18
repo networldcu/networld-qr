@@ -1,0 +1,51 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify version and run tests
+        run: |
+          set -euo pipefail
+          version=$(php -r 'echo (require "config/app.php")["version"];')
+          [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[1-9][0-9]*)?$ ]]
+          find . -name '*.php' -print0 | xargs -0 -n1 php -l
+          find public -name '*.js' -print0 | xargs -0 -n1 node --check
+          php tests/access.php
+          php tests/releases.php
+          file="networld-qr-personal-$version.zip"
+          git archive --format=zip -o "$file" HEAD
+          sha256sum "$file" > "$file.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distribution
+          path: networld-qr-personal-*.zip*
+          if-no-files-found: error
+  publish:
+    needs: package
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distribution
+      - name: Publish verified tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum -c *.sha256
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-beta.* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "NETWORLD QR Personal $GITHUB_REF_NAME" --generate-notes \
+            "${flags[@]}" *.zip *.sha256
