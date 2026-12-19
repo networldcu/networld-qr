@@ -2,11 +2,18 @@
 
 # NETWORLD QR Personal
 
-[English guide](docs/EN.md) · [Descargas](https://github.com/networldcu/networld-qr/releases) · [Cambios](CHANGELOG.md) · [Seguridad](SECURITY.md)
+[English guide](docs/EN.md) · [Descargas](https://github.com/networldcu/networld-qr/releases) · [Seguridad](SECURITY.md) · [Apache 2.0](LICENSE)
 
-**1.0.0-beta.4** · Aplicación multiusuario para alojar en tu propio servidor.
+**Tus códigos QR, en tu propio servidor.** Crea códigos QR y enlaces cortos con tu dominio. Comparte la plataforma con tu familia o tu equipo y decide qué puede hacer cada persona.
 
-Organiza códigos QR, enlaces cortos, páginas y campañas desde el navegador o la aplicación web instalable. Cada persona dispone de un espacio propio. El administrador gestiona cuentas, límites, permisos, identidad visual y dominios. El servidor funciona sin Composer y los recursos del generador se incluyen en el proyecto.
+¿Ya imprimiste los carteles de un curso y se agotaron las plazas? Con un QR dinámico puedes cambiar el destino del formulario de inscripción a una lista de espera sin volver a imprimir los carteles.
+
+## Qué puedes hacer
+
+- Diseñar códigos estáticos y dinámicos con colores, plantillas y logotipos. Descárgalos en PNG, SVG o PDF.
+- Crear enlaces cortos y páginas públicas, agruparlos en campañas y consultar escaneos y clics.
+- Abrir o cerrar el registro, crear cuentas y definir permisos, cuotas y límites de actividad.
+- Usar el panel desde el navegador o instalar la aplicación web en el móvil.
 
 ![Administración de cuentas y permisos](docs/users.png)
 
@@ -14,7 +21,9 @@ Organiza códigos QR, enlaces cortos, páginas y campañas desde el navegador o 
 
 ## Antes de empezar
 
-Descarga el ZIP de Personal y su archivo SHA-256 de la misma publicación. Esta versión es de prueba. Para una instalación nueva usa un dominio y una base de datos independientes. El registro público empieza cerrado.
+**Beta 1.0.0-beta.4** · Prueba la plataforma en un sitio independiente antes de utilizarla con enlaces críticos. El software es gratuito. El alojamiento y el dominio corren por tu cuenta.
+
+Descarga el ZIP de Personal y el archivo SHA-256 de la misma [publicación](https://github.com/networldcu/networld-qr/releases). Verifica la descarga. El asistente prepara automáticamente las tablas y crea la cuenta administradora. El registro público empieza cerrado.
 
 ## Instalación en HestiaCP
 
@@ -31,21 +40,16 @@ location / {
 ~~~
 
 4. Asegúrate de que PHP pueda escribir en la carpeta del proyecto durante la instalación y en storage/ y public/uploads/brand/. Abre el dominio en el navegador. Una instalación nueva te lleva automáticamente a /install.
-5. En el administrador de archivos del hosting, abre storage/instalacion.txt dentro del proyecto. Copia el código generado automáticamente y pégalo en el asistente. Si el asistente detecta una clave anterior válida, indicará storage/install.key. El contenido es privado. No lo compartas ni intentes abrirlo por URL.
+5. En el administrador de archivos del hosting, abre storage/instalacion.txt dentro del proyecto. Copia el código generado automáticamente y pégalo en el asistente. El contenido es privado. No lo compartas ni intentes abrirlo por URL.
 6. Introduce los datos de una base vacía. Si no existe y el usuario tiene permiso, puedes marcar Crear la base si no existe. En HestiaCP se recomienda crearla en el panel. Completa la identidad del sitio y la cuenta administradora. El asistente crea las tablas, guarda .env, elimina el código y cierra la instalación. Conserva la APP_KEY y una copia privada de .env.
 7. Entra en la web y acepta los documentos. En Administración configura identidad, textos legales y correo. Prueba el envío antes de abrir el registro o cambiar tu correo. No se necesitan comandos para instalar.
+8. Al terminar, retira los permisos de escritura de PHP en la raíz y en el código. Mantén la escritura en `storage/` y `public/uploads/brand/`. Consulta las [recomendaciones del servidor](SECURITY.md).
 
-## Actualizar desde Personal beta.3
+## Prueba tu primer QR dinámico
 
-**Se requiere una migración.** Respalda archivos y base, pausa el tráfico y el cron e importa únicamente [002_security.sql](database/migrations/002_security.sql). Instala después el código conservando .env, storage/ y public/uploads/. Las altas pendientes de beta.3 requieren un enlace nuevo. Consulta la [guía de actualización y restauración](docs/ACTUALIZAR-beta.4.md) y [seguridad del servidor](SECURITY.md).
-
-En instalaciones nuevas el asistente ejecuta ambos scripts. Después retira los permisos de escritura de PHP en la raíz y el código.
-
-### Comprobar versiones
-
-Abre **Administración → Actualizaciones → Comprobar en GitHub**. La consulta manual requiere HTTPS saliente, certificados de confianza y allow_url_fopen. Usa la API pública de networldcu/networld-qr sin credenciales. GitHub recibe la IP del servidor. Se revisan hasta 100 publicaciones, sin borradores. Las betas admiten versiones estables y betas. Las estables solo buscan estables. Con el repositorio privado o sin conexión puedes seguir usando el resto del panel.
-
-Lee las notas de la versión y compara el hash del ZIP con su archivo .sha256 usando Get-FileHash en PowerShell o sha256sum en Linux. Detén las escrituras, guarda una copia de archivos y base, sustituye el código y conserva los datos indicados arriba. Comprueba la versión en el pie del panel y prueba un QR dinámico y un enlace antes de reabrir el servicio.
+1. Abre **Mis QR → Crear código QR**. Selecciona una dirección web y el modo dinámico.
+2. Introduce una URL y personaliza el diseño. La vista previa es un ejemplo. Guarda el código y descarga el archivo final.
+3. Escanéalo, edita el destino y vuelve a escanear la misma imagen. Conserva el dominio y la ruta para que el código siga funcionando.
 
 ## Crear cuentas para tu familia o equipo
 
@@ -69,6 +73,6 @@ En **Configurar registro**, activa o cierra las altas públicas. Los valores gua
 
 ## Desarrollo
 
-La gestión de accesos está en app/Services/Access.php. El esquema se instala en orden desde database/migrations/. Pruebas locales con php tests/access.php, php tests/releases.php y php tests/security.php. Consulta docs/VALIDACION.md para las comprobaciones de esta beta.
+La gestión de accesos está en app/Services/Access.php. El esquema se instala en orden desde database/migrations/. Pruebas locales con php tests/access.php, php tests/releases.php y php tests/security.php. Consulta las [pruebas de laboratorio](docs/VALIDACION.md) y la [ficha del proyecto](CHANGELOG.md).
 
 Los componentes QR de terceros incluyen los avisos originales, el texto MIT de Kazuhiko Arase y el archivo de licencia de qrcode-terminal en public/assets/vendor/. El código propio se distribuye bajo [Apache 2.0](LICENSE). Consulta [NOTICE](NOTICE).

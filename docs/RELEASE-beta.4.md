@@ -1,22 +1,23 @@
-# NETWORLD QR Personal 1.0.0-beta.4
+## Tus códigos QR, en tu propio servidor
 
-## Español
+NETWORLD QR Personal es una plataforma gratuita y de código abierto para crear códigos QR, acortar enlaces y compartir el servicio con tu familia o tu equipo.
 
-Beta de seguridad y mantenimiento. Actualiza desde Personal beta.3 con una copia de seguridad del código, la base de datos y la configuración. Detén escrituras e importa únicamente `database/migrations/002_security.sql` antes de activar el código nuevo. Conserva .env, APP_KEY, storage/ y public/uploads/. Las instalaciones nuevas usan el asistente web.
+- Personaliza tus códigos con plantillas, colores y logotipos. Exporta en PNG, SVG o PDF.
+- Cambia el destino de un QR dinámico incluso después de imprimirlo.
+- Organiza campañas y consulta las estadísticas de escaneos y clics.
+- Crea cuentas, asigna permisos y decide si permites el registro público.
 
-- Confirmación del correo antes de crear la contraseña y cambio de dirección en dos pasos.
-- Suspensión efectiva de QR dinámicos y validación uniforme de destinos.
-- Protección del contenido de QR Wi-Fi de otras cuentas en administración.
-- Límites de sesión y actividad configurables en Administración → Seguridad.
-- Conteo mensual, agregación de bots y limpieza de registros temporales.
-- Restricciones de scripts en las páginas PHP y nuevas pruebas automatizadas.
+### Cómo empezar
+Descarga el ZIP de Personal y su archivo SHA-256 en los adjuntos de esta publicación. Prepara un sitio HTTPS con PHP 8.1 o superior y una base de datos vacía. Extrae el paquete, apunta la raíz del sitio a `public/` y abre tu dominio. El asistente prepara las tablas y te guía para crear la primera cuenta administradora.
 
-Vuelve a iniciar sesión. Las altas pendientes de la versión anterior requieren un enlace nuevo. Consulta la [guía de actualización](https://github.com/networldcu/networld-qr/blob/v1.0.0-beta.4/docs/ACTUALIZAR-beta.4.md).
+[Guía de instalación](https://github.com/networldcu/networld-qr#readme) · [Informar de un error](https://github.com/networldcu/networld-qr/issues)
 
-## English
+## Your QR codes, on your own server
 
-Security and maintenance prerelease for Personal. Back up the site and database, pause writes and import only `database/migrations/002_security.sql` when upgrading from beta.3. Preserve .env, APP_KEY, storage/ and public/uploads/. Fresh installations use the web wizard.
+NETWORLD QR Personal is a free, open-source QR code generator and URL shortener. Customize QR codes, edit dynamic destinations after printing, track scans and clicks, and manage individual permissions and quotas.
 
-This version improves signup and email confirmation, validates redirect destinations, enforces account suspension for dynamic QR codes and hides other users’ Wi-Fi payloads in the admin interface. It adds configurable session and activity limits, monthly counters, bot aggregation, cleanup and script restrictions on PHP pages.
+Download the Personal ZIP and matching SHA-256 file. Prepare an HTTPS site with PHP 8.1 or later and an empty database. Extract the ZIP, point your document root at `public/` and open your site to complete setup in the browser.
 
-Sign in again after upgrading. Pending signups need a fresh verification link.
+[English guide](https://github.com/networldcu/networld-qr/blob/main/docs/EN.md) · [Apache 2.0](https://github.com/networldcu/networld-qr/blob/main/LICENSE)
+
+**1.0.0-beta.4 · Beta**

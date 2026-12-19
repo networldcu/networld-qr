@@ -10,11 +10,14 @@ Host QR codes, short links, pages and campaigns for a small group. The interface
 2. Check the ZIP against its matching SHA-256 file. Extract it outside the web root. Point the web server exclusively at public/. On HestiaCP use the custom document root. Apache needs mod_rewrite and .htaccess support. With Nginx, enable PHP-FPM and route missing paths to /index.php using the example in the Spanish guide.
 3. Allow PHP to write to the project root during setup and to storage/ and public/uploads/brand/. Visit the site. Copy the private code from storage/instalacion.txt using your hosting file manager. Enter it in the wizard, configure the database and create the first administrator. Keep .env and APP_KEY private and backed up.
 4. Configure mail and legal documents. Use Administración → Usuarios y permisos to create accounts. Public registration is off by default. Blank quotas mean unlimited access. Zero blocks additional usage. Administrators have global access.
+5. After setup, remove PHP write access to the project root and code. Keep storage/ and public/uploads/brand/ writable. See [server security](../SECURITY.md).
+
+## Try a dynamic QR code
+
+Open **Mis QR**, choose a web address and select dynamic mode. Save and download the final code. Scan it, change the destination and scan the same image again. Keep the original domain and route available.
 
 ## Maintenance
 
-Schedule php cron/purge-analytics.php daily as the site owner. Use Administración → Actualizaciones to check GitHub manually. This sends the server IP to GitHub and needs outbound HTTPS and allow_url_fopen. Beta installations include prereleases. Stable installations only check stable releases.
-
-Read release notes and verify the checksum before updating. Stop writes and back up the database and files. Replace code while retaining .env, storage/ and public/uploads/. For upgrades from Personal beta.3, stop traffic and scheduled tasks, back up files and data, then import only database/migrations/002_security.sql before replacing code. Existing verification links expire on upgrade. Users with pending signups should request a new link. Fresh installs apply both scripts automatically. Remove web server write access to the project root afterwards. Keep storage/ and public/uploads/brand/ writable. Test login and redirects. To roll back, restore the matching file and database backups together.
+Schedule php cron/purge-analytics.php daily as the site owner. Keep private backups of the database, .env, storage/ and public/uploads/. Test your recovery procedure before relying on printed codes.
 
 Before removal, archive the data, stop scheduled jobs and disable the site. Dynamic codes and short links need their original URLs to keep working. Report security issues privately to the maintainer. Never include passwords or customer data in issues.

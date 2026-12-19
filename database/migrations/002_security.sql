@@ -1,4 +1,4 @@
--- Personal beta.3 -> beta.4. Pause writes during migration.
+-- NETWORLD QR Personal | Account verification and activity limits
 CREATE TABLE IF NOT EXISTS signup_requests (
  email varchar(190) PRIMARY KEY, full_name varchar(120) NOT NULL,
  token_hash char(64) NOT NULL UNIQUE, expires_at datetime NOT NULL, KEY(expires_at)

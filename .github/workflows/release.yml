@@ -23,12 +23,20 @@ jobs:
           php tests/releases.php
           php tests/security.php
           file="networld-qr-personal-$version.zip"
+          notes="docs/RELEASE-${version#*-}.md"
+          if [[ -s "$notes" ]]; then
+            cp "$notes" release-notes.md
+          else
+            printf 'NETWORLD QR Personal %s\n' "$version" > release-notes.md
+          fi
           git archive --format=zip -o "$file" HEAD
           sha256sum "$file" > "$file.sha256"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: distribution
-          path: networld-qr-personal-*.zip*
+          path: |
+            networld-qr-personal-*.zip*
+            release-notes.md
           if-no-files-found: error
   publish:
     needs: package
@@ -48,5 +56,5 @@ jobs:
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-beta.* ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "NETWORLD QR Personal $GITHUB_REF_NAME" --generate-notes \
+            --title "NETWORLD QR Personal $GITHUB_REF_NAME" --notes-file release-notes.md \
             "${flags[@]}" *.zip *.sha256
