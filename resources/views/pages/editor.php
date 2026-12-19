@@ -120,9 +120,9 @@ $canPublish = $url !== null || $limit === null || $published < $limit;
         <form action="<?= $pagePath ?>/estado" method="post">
             <input type="hidden" name="_csrf" value="<?= Security::e($csrf) ?>">
             <?php if ($url !== null): ?>
-            <button type="submit" class="button secondary" name="operation" value="unpublish" onclick="return confirm('¿Despublicar esta página? Su dirección dejará de mostrar contenido hasta que la publiques de nuevo.');">Despublicar</button>
+            <button type="submit" class="button secondary" name="operation" value="unpublish" data-nw-click="¿Despublicar esta página? Su dirección dejará de mostrar contenido hasta que la publiques de nuevo.">Despublicar</button>
             <?php endif; ?>
-            <button type="submit" class="button secondary danger-text" name="operation" value="delete" onclick="return confirm('¿Eliminar definitivamente esta página?');">Eliminar página</button>
+            <button type="submit" class="button secondary danger-text" name="operation" value="delete" data-nw-click="¿Eliminar definitivamente esta página?">Eliminar página</button>
         </form>
     </div>
     <?php endif; ?>

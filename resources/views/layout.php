@@ -21,6 +21,7 @@ $adminNav=[
  ['users','/admin?section=users','Usuarios y permisos','users'],
  ['branding','/admin/identidad','Identidad y portada','spark'],
  ['mail','/admin?section=mail','Correo','mail'],
+ ['security','/admin?section=security','Seguridad','shield'],
  ['updates','/admin?section=updates','Actualizaciones','settings'],
  ['audit','/admin?section=audit','Auditoría','list'],
  ['legal','/admin?section=legal','Documentos legales','shield'],
@@ -32,12 +33,13 @@ $adminHelp = [
     'users'=>'Gestiona las cuentas, sus estados, roles y límites individuales.',
     'branding'=>'Cambia el nombre, los colores, el logo y los textos de la portada.',
     'mail'=>'Configura el envío de correos y comprueba que funcione.',
+    'security'=>'Configura las sesiones y los límites de actividad de esta instalación.',
     'updates'=>'Consulta las versiones publicadas en GitHub. La instalación es manual.',
     'audit'=>'Consulta el registro de acciones administrativas y cambios relevantes de la plataforma.',
     'legal'=>'Edita las condiciones y la política de privacidad que aceptan los usuarios.',
 ];
 ?>
-<!doctype html><html lang="es" style="--brand-accent:<?= $brand['accent'] ?>;--brand-ink:<?= $brand['ink'] ?>;--brand-on-accent:<?= $brand['on_accent'] ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="<?= $brand['accent'] ?>"><meta name="color-scheme" content="light"><link rel="icon" href="<?= Security::e($brand['logo']?:'/favicon.svg') ?>"><title><?= Security::e($title) ?> · <?= Security::e($brand['name']) ?></title><link rel="stylesheet" href="/assets/app.css?v=1.0.0-beta.3"></head><body>
+<!doctype html><html lang="es" style="--brand-accent:<?= $brand['accent'] ?>;--brand-ink:<?= $brand['ink'] ?>;--brand-on-accent:<?= $brand['on_accent'] ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="<?= $brand['accent'] ?>"><meta name="color-scheme" content="light"><link rel="icon" href="<?= Security::e($brand['logo']?:'/favicon.svg') ?>"><title><?= Security::e($title) ?> · <?= Security::e($brand['name']) ?></title><link rel="stylesheet" href="/assets/app.css?v=1.0.0-beta.4"></head><body>
 <header class="topbar">
     <a class="brand" href="/">
         <?php if ($brand['logo']): ?><img class="brand-logo" src="<?= Security::e($brand['logo']) ?>" alt="">
@@ -90,8 +92,16 @@ $adminHelp = [
     <a href="/app/"><?= View::icon('phone') ?> App Android</a>
 </footer>
 <?php if ($isAdminArea): ?><script src="/assets/admin-help.js?v=<?= Security::e($app['version']) ?>" defer></script><?php endif; ?>
-<script>
+<script nonce="<?= NW_CSP_NONCE ?>">
 (function () {
+    document.addEventListener('submit', event => {
+        const message=event.target.dataset.nwSubmit;
+        if (message && !window.confirm(message)) event.preventDefault();
+    });
+    document.addEventListener('click', event => {
+        const button=event.target.closest('[data-nw-click]');
+        if (button && !window.confirm(button.dataset.nwClick)) event.preventDefault();
+    });
     const account = document.querySelector('.account-menu');
     const accountSummary = account?.querySelector('summary');
     function setup(buttonSelector, navSelector) {

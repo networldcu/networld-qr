@@ -58,8 +58,8 @@ final class Access
         $password=(string)($input['password']??'');
         if(!$name||mb_strlen($name)>120||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>190)
             throw new DomainException('Revisa el nombre y el correo.');
-        if(($required||$password!=='') && (strlen($password)<12||strlen($password)>72||str_contains($password,"\0")||$password!==($input['password_confirmation']??'')))
-            throw new DomainException('Las contraseñas deben coincidir y tener entre 12 y 72 bytes.');
+        if(($required||$password!=='') && (!Policy::password($password)||$password!==($input['password_confirmation']??'')))
+            throw new DomainException(Policy::PASSWORD);
         return [$name,$email,$password===''?null:password_hash($password,PASSWORD_DEFAULT)];
     }
     public static function create(PDO $db,array $identity,string $role,string $status,array $limits): int
@@ -103,7 +103,7 @@ final class Access
                     $old=$q->fetch();
                     if(!$old || ($status==='pending' && ($old['status']!=='pending'||$email!==$old['email']))) throw new DomainException('Revisa el estado de la cuenta.');
                     if($role==='admin' && $old['status']==='pending' && $status==='pending') throw new DomainException('Confirma la identidad antes de conceder permisos administrativos.');
-                    if($old['email_verified_at']===null && $status==='active' && !isset($input['verified'])) throw new DomainException('Confirma que verificaste la identidad.');
+                    if($old['email_verified_at']===null && $status==='active' && (!isset($input['verified']) || !$hash)) throw new DomainException('Verifica la identidad y asigna una contraseña nueva antes de activar la cuenta.');
                     $db->prepare("UPDATE users SET full_name=?,email=?,role=?,status=?,password_hash=COALESCE(?,password_hash),
                         email_verified_at=IF(?='active',UTC_TIMESTAMP(),email_verified_at) WHERE id=?")->execute([$name,$email,$role,$status,$hash,$status,$id]);
                     $db->prepare('UPDATE user_profiles SET display_name=? WHERE user_id=?')->execute([$name,$id]);

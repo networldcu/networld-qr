@@ -32,6 +32,8 @@ final class QrRecords
 
     public static function insert(PDO $db,int $userId,?int $campaignId,string $name,string $type,string $mode,?string $destination,?string $payload,array $design): array
     {
+        if ($mode==='dynamic') ShortLinks::destination((string)$destination);
+        Policy::creation($db,$userId,'qr');
         $insert=$db->prepare("INSERT INTO qr_codes (user_id,campaign_id,public_id,name,type,mode,status,destination_url,payload_json,design_json)
             VALUES (?,?,?,?,?,?,'active',?,?,?)");
         $encoded=json_encode($design,JSON_THROW_ON_ERROR);

@@ -35,7 +35,7 @@ if (is_file($root.'/.env')) {
                 $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=%s', $db['host'], $db['port'], $db['database'], $db['charset']);
                 $pdo = new PDO($dsn, $db['username'], $db['password'], [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES=>false]);
                 $check('Conexión MariaDB/MySQL', true);
-                $required = ['auth_windows', 'platform_link_domains', 'platform_link_settings', 'system_settings', 'users', 'audit_logs', 'email_verification_tokens', 'link_batches', 'password_reset_tokens', 'public_pages', 'qr_campaigns', 'qr_codes', 'daily_statistics', 'qr_daily_visitors', 'qr_destinations', 'qr_scans', 'short_links', 'link_batch_items', 'link_daily_channels', 'link_daily_clicks', 'link_qr_routes', 'link_daily_qr_scans', 'platform_link_assignments', 'user_profiles'];
+                $required = ['signup_requests','email_changes','scan_usage','bot_daily','activity_limits','auth_windows', 'platform_link_domains', 'platform_link_settings', 'system_settings', 'users', 'audit_logs', 'email_verification_tokens', 'link_batches', 'password_reset_tokens', 'public_pages', 'qr_campaigns', 'qr_codes', 'daily_statistics', 'qr_daily_visitors', 'qr_destinations', 'qr_scans', 'short_links', 'link_batch_items', 'link_daily_channels', 'link_daily_clicks', 'link_qr_routes', 'link_daily_qr_scans', 'platform_link_assignments', 'user_profiles'];
                 $missing = [];
                 $q = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?');
                 foreach ($required as $table) {

@@ -1,5 +1,5 @@
 const API='/api/v1';
-const APP_BUILD_VERSION='1.0.0-beta.3';
+const APP_BUILD_VERSION='1.0.0-beta.4';
 let swRegistration=null, updateWaiting=false;
 let csrf='',me=null,installPrompt=null,scanStream=null;
 const $=s=>document.querySelector(s), app=$('#app');

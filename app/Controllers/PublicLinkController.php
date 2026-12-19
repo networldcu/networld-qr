@@ -47,7 +47,7 @@ final class PublicLinkController
         $qr = $matches[1] !== '';
         $count = $method === 'GET' && (!$qr || !TrafficAgent::automatedRequest());
         $link = ShortLinks::follows($db, $matches[2], $host, $count, $qr);
-        if (!$link) self::error();
+        if (!$link || !ShortLinks::validDestination($link['destination'])) self::error();
         if ($link['expired']) {
             http_response_code(410);
             if ($method === 'GET') echo 'El enlace ha vencido.';

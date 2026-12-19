@@ -41,17 +41,32 @@ final class AccountSecurity
         }
     }
 
+    public static function matches(array|false $user,string $password): bool
+    {
+        // Igualar el trabajo de verificación cuando no existe el correo.
+        $verified=password_verify($password,$user['password_hash']??'$2y$12$B3D/702bcKL1KeSKROGLYOqbb9NKa1Us9T5L6GxujY5SPkaLZ4nP6');
+        return $user!==false && $verified;
+    }
+
     public static function signedIn(PDO $db, string $email, int $version): void
     {
         $key = hash_hmac('sha256',"login:account:$email",(string)($_ENV['APP_KEY']??''),true);
         $db->prepare('DELETE FROM auth_windows WHERE bucket=?')->execute([$key]);
         session_regenerate_id(true);
-        $_SESSION = ['auth_version'=>$version];
+        $_SESSION = ['auth_version'=>$version,'login_time'=>time(),'last_seen'=>time()];
     }
 
     public static function valid(array $user): bool
     {
-        return isset($_SESSION['auth_version']) && $_SESSION['auth_version']===(int)$user['session_version'];
+        $admin=($user['role']??$_SESSION['user']['role']??'admin')==='admin';
+        $idle=$admin?Policy::limit('ADMIN_IDLE',3600):Policy::limit('USER_IDLE',86400);
+        $life=$admin?Policy::limit('ADMIN_LIFETIME',43200):Policy::limit('USER_LIFETIME',604800);
+        $now=time();
+        if(!isset($_SESSION['auth_version'],$_SESSION['login_time'],$_SESSION['last_seen'])
+            || $_SESSION['auth_version']!==(int)$user['session_version']
+            || $now-$_SESSION['login_time']>=$life || $now-$_SESSION['last_seen']>=$idle) return false;
+        $_SESSION['last_seen']=$now;
+        return true;
     }
 
     public static function lockProfile(PDO $db, int $id, array $old): void
@@ -67,6 +82,7 @@ final class AccountSecurity
     // Se llama con la fila de usuario bloqueada en la misma transacción.
     public static function revoke(PDO $db, int $id): void
     {
+        $db->prepare('DELETE FROM email_changes WHERE user_id=?')->execute([$id]);
         $db->prepare('UPDATE users SET session_version=session_version+1 WHERE id=?')->execute([$id]);
         $db->prepare('DELETE FROM password_reset_tokens WHERE user_id=?')->execute([$id]);
     }
@@ -94,7 +110,7 @@ final class AccountSecurity
 
     public static function reset(PDO $db,string $token,string $password): bool
     {
-        if (!preg_match('/^[a-f0-9]{64}$/D',$token) || strlen($password)<12) return false;
+        if (!preg_match('/^[a-f0-9]{64}$/D',$token) || !Policy::password($password)) return false;
         $hash=hash('sha256',$token);
         $find=$db->prepare('SELECT user_id FROM password_reset_tokens WHERE token_hash=? AND expires_at>UTC_TIMESTAMP()');
         $find->execute([$hash]);

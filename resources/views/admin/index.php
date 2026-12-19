@@ -3,6 +3,7 @@ $adminSections = [
  'dashboard' => ['Inicio','Resumen de la plataforma'],
  'users' => ['Usuarios y permisos','Cuentas y accesos'],
  'mail' => ['Correo','PHP mail y SMTP'],
+ 'security' => ['Seguridad','Sesiones y límites de actividad'],
  'updates' => ['Actualizaciones','NETWORLD QR Personal'],
  'audit' => ['Auditoría','Registro de actividad'],
  'legal' => ['Documentos legales','Términos y condiciones y privacidad'],

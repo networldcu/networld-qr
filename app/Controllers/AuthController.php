@@ -9,13 +9,15 @@ use App\Core\Database;
 use App\Core\Security;
 use App\Services\Mailer;
 use App\Services\LegalDocuments;
-use PDO;
+use App\Services\Policy;
+use App\Services\Verification;
 
 final class AuthController extends Controller
 {
     public function registerForm(): void
     {
         if (!Access::open(Database::connection())) { http_response_code(403); exit('El registro está cerrado.'); }
+        $_SESSION['register_started']=time();
         $this->render('auth/register',['title'=>'Crear cuenta']);
     }
     public function register(): void
@@ -24,52 +26,51 @@ final class AuthController extends Controller
         if (!Access::open($db)) { http_response_code(403); exit('El registro está cerrado.'); }
         Security::verifyCsrf();
         try {
-            if(!isset($_POST['accept_legal'])) throw new \DomainException('Debes aceptar las condiciones de uso.');
+            $age=time()-($_SESSION['register_started']??0);
+            if (!isset($_SESSION['register_started']) || $age<2 || $age>3600 || !empty($_POST['website']))
+                throw new \DomainException('Actualiza el formulario e inténtalo de nuevo.');
+            unset($_SESSION['register_started']);
+            $name=trim((string)($_POST['full_name']??''));
             $email=mb_strtolower(trim((string)($_POST['email']??'')));
-            if(!AccountSecurity::allow($db,'signup:'.$email,true)) throw new \DomainException('Espera 15 minutos antes de volver a intentarlo.');
-            $identity=Access::identity($_POST,true);
-            $docs=LegalDocuments::all();
-            $db->beginTransaction();
-            if(!Access::open($db,true)) throw new \DomainException('El registro está cerrado.');
-            $id=Access::create($db,$identity,'user','pending',Access::defaults($db));
-            $db->prepare('UPDATE users SET terms_accepted_at=UTC_TIMESTAMP(),terms_version=?,privacy_accepted_at=UTC_TIMESTAMP(),privacy_version=? WHERE id=?')
-                ->execute([$docs['terms']['version'],$docs['privacy']['version'],$id]);
-            $token=bin2hex(random_bytes(32));
-            $db->prepare('INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES(?,?,UTC_TIMESTAMP()+INTERVAL 1 DAY)')->execute([$id,hash('sha256',$token)]);
-            $db->commit();
-            $site=require dirname(__DIR__,2).'/config/app.php';
-            Mailer::send($email,'Verifica tu correo','<p><a href="'.Security::e($site['url'].'/verify-email?token='.$token).'">Confirmar correo</a></p><p>Este enlace vence en 24 horas.</p>');
-        } catch(\Throwable $e){
-            if($db->inTransaction()) $db->rollBack();
-            if($e instanceof \DomainException){ $this->flash('warning',$e->getMessage()); $this->redirect('/register'); }
-            if((int)$e->getCode()!==23000) error_log('Registro personal: '.$e->getCode());
-        }
-        $this->flash('success','Si el correo está disponible, revisa tu bandeja de entrada. Si no recibes el mensaje, contacta con el administrador.');
+            if(!$name||mb_strlen($name)>120||strlen($email)>190||!filter_var($email,FILTER_VALIDATE_EMAIL))
+                throw new \DomainException('Revisa el nombre y el correo.');
+            if(!AccountSecurity::allow($db,'signup:'.$email,true))
+                throw new \DomainException('Espera 15 minutos antes de volver a intentarlo.');
+            Verification::signup($db,$name,$email);
+        } catch(\DomainException $e){
+            $this->flash('warning',$e->getMessage());
+            $this->redirect('/register');
+        } catch(\Throwable $e){ error_log('Registro: '.$e->getCode()); }
+        $this->flash('success','Si el correo está disponible, recibirás un enlace. Para reenviarlo repite el registro. Solo sirve el último enlace.');
         $this->redirect('/login');
     }
 
     public function verifyEmail(): void
     {
-        $token=(string)($_GET['token']??'');
-        if (!preg_match('/^[a-f0-9]{64}$/',$token)) { $this->flash('danger','El enlace de verificación no es válido.'); $this->redirect('/login'); }
-        $pdo=Database::connection();
-        $stmt=$pdo->prepare('SELECT id,user_id FROM email_verification_tokens WHERE token_hash=? AND expires_at>UTC_TIMESTAMP() LIMIT 1');
-        $stmt->execute([hash('sha256',$token)]); $row=$stmt->fetch();
-        if (!$row) { $this->flash('danger','El enlace venció o ya fue utilizado.'); $this->redirect('/login'); }
-        $pdo->beginTransaction();
-        $lock=$pdo->prepare('SELECT id FROM users WHERE id=? FOR UPDATE');
-        $lock->execute([$row['user_id']]);
-        $consume=$pdo->prepare('DELETE FROM email_verification_tokens WHERE id=? AND user_id=? AND token_hash=? AND expires_at>UTC_TIMESTAMP()');
-        $consume->execute([$row['id'],$row['user_id'],hash('sha256',$token)]);
-        if ($consume->rowCount()!==1) {
-            $pdo->rollBack();
-            $this->flash('danger','El enlace venció o ya fue utilizado.');
+        header('Referrer-Policy: no-referrer');
+        $db=Database::connection();
+        $post=$_SERVER['REQUEST_METHOD']==='POST';
+        if($post) Security::verifyCsrf();
+        $token=(string)(($post?$_POST:$_GET)['token']??'');
+        $kind=Verification::kind($db,$token);
+        if(!$kind){
+            $this->flash('warning',Verification::EXPIRED);
             $this->redirect('/login');
         }
-        $pdo->prepare("UPDATE users SET status=IF(status='pending','active',status),email_verified_at=UTC_TIMESTAMP() WHERE id=?")->execute([$row['user_id']]);
-        $pdo->prepare('DELETE FROM email_verification_tokens WHERE user_id=?')->execute([$row['user_id']]);
-        $pdo->commit();
-        $this->flash('success','Correo verificado. Ya puedes iniciar sesión.'); $this->redirect('/login');
+        $error='';
+        if($post){
+            try {
+                if($kind==='change' && !AccountSecurity::allow($db,'verify:'.hash('sha256',$token)))
+                    throw new \DomainException('Demasiados intentos. Espera 15 minutos.');
+                Verification::finish($db,$token,$kind,$_POST);
+                $_SESSION=[];
+                session_regenerate_id(true);
+                $this->flash('success','Correo confirmado. Ya puedes iniciar sesión.');
+                $this->redirect('/login');
+            } catch(\DomainException $e){ $error=$e->getMessage(); }
+            catch(\Throwable $e){ $error='No se pudo completar la operación. Comprueba la disponibilidad del correo.'; error_log('Confirmación: '.$e->getCode()); }
+        }
+        $this->render('auth/verify',compact('token','kind','error')+['title'=>'Confirmar correo']);
     }
 
     public function loginForm(): void
@@ -88,7 +89,7 @@ final class AuthController extends Controller
         }
         $stmt=Database::connection()->prepare('SELECT u.session_version,u.id,u.email,u.full_name,u.password_hash,u.role,u.status,u.email_verified_at,u.max_static_qr,u.max_dynamic_qr,u.max_links,u.max_pages,u.monthly_scans,u.analytics_level,u.history_days,u.can_design,u.can_batches,u.can_analytics,u.can_export,u.link_stats,u.link_expiry,u.qr_from_link FROM users u WHERE u.email=? LIMIT 1');
         $stmt->execute([$email]); $user=$stmt->fetch();
-        if (!$user || !password_verify($password,$user['password_hash'])) { usleep(250000); $this->flash('danger','Correo o contraseña incorrectos.'); $this->redirect('/login'); }
+        if (!AccountSecurity::matches($user,$password)) { usleep(250000); $this->flash('danger','Correo o contraseña incorrectos.'); $this->redirect('/login'); }
         $stmt=Database::connection()->prepare('SELECT u.session_version,u.id,u.email,u.full_name,u.password_hash,u.role,u.status,u.email_verified_at,u.max_static_qr,u.max_dynamic_qr,u.max_links,u.max_pages,u.monthly_scans,u.analytics_level,u.history_days,u.can_design,u.can_batches,u.can_analytics,u.can_export,u.link_stats,u.link_expiry,u.qr_from_link FROM users u WHERE u.id=? LIMIT 1');$stmt->execute([$user['id']]);$fresh=$stmt->fetch();
         if(!$fresh || $user['session_version']!==$fresh['session_version']) $this->redirect('/login');
         $user=$fresh;
@@ -128,7 +129,7 @@ final class AuthController extends Controller
     public function reset(): void
     {
         Security::verifyCsrf(); $token=$this->post('token'); $password=(string)($_POST['password']??''); $confirm=(string)($_POST['password_confirmation']??'');
-        if (strlen($password)<12 || $password!==$confirm) { $this->flash('danger','La contraseña debe tener al menos 12 caracteres y coincidir.'); $this->redirect('/reset-password?token='.urlencode($token)); }
+        if (!Policy::password($password) || $password!==$confirm) { $this->flash('danger',Policy::PASSWORD); $this->redirect('/reset-password?token='.urlencode($token)); }
         if (!AccountSecurity::reset(Database::connection(),$token,$password)) {
             $this->flash('danger','El enlace venció o ya fue utilizado.');
             $this->redirect('/forgot-password');

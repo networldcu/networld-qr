@@ -33,6 +33,6 @@ foreach($rows as $row){
 <?php if($files): ?>
 <script type="application/json" id="batch-data"><?= json_encode(['batch'=>$batchPublic,'advancedDesign'=>$advancedDesign,'files'=>$files],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR) ?></script>
 <script src="/assets/vendor/nwqr-encoder.js" defer></script>
-<script src="/assets/qr-renderer.js?v=1.0.0-beta.3" defer></script>
-<script src="/assets/link-batch-download.js?v=1.0.0-beta.3" defer></script>
+<script src="/assets/qr-renderer.js?v=1.0.0-beta.4" defer></script>
+<script src="/assets/link-batch-download.js?v=1.0.0-beta.4" defer></script>
 <?php endif; ?>

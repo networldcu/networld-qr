@@ -40,7 +40,7 @@ final class QrController extends Controller
         $payload=[]; $encoded=''; $destination=null;
         switch($type){
             case 'url':
-                $url=$sourceLink['url']??$v('url'); if(strlen($url)>3000||!filter_var($url,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($url,PHP_URL_SCHEME)),['http','https'],true)){$this->flash('danger','Introduce una dirección web válida que comience por http:// o https://.');$this->redirect($createPath);}
+                $url=$sourceLink['url']??$v('url'); if(!\App\Services\ShortLinks::validDestination($url)){$this->flash('danger','Introduce una dirección web válida que comience por http:// o https://.');$this->redirect($createPath);}
                 if($mode==='dynamic'){$destination=$url;$encoded='';}else{$payload=['content'=>$url];$encoded=$url;} break;
             case 'text':
                 $text=$v('text'); if($text===''||strlen($text)>2500){$this->flash('danger','El texto debe contener entre 1 y 2500 caracteres.');$this->redirect($createPath);}$payload=['content'=>$text];$encoded=$text;break;
@@ -171,7 +171,7 @@ final class QrController extends Controller
     {
         Security::verifyCsrf();$user=$this->requireAuth();$pdo=Database::connection();$q=$pdo->prepare("SELECT id FROM qr_codes WHERE public_id=? AND user_id=? AND mode='dynamic' AND deleted_at IS NULL");$q->execute([$publicId,$user['id']]);$id=$q->fetchColumn();
         $url=$this->post('destination_url');if(!$id){$this->flash('danger','No se encontró un QR dinámico.');$this->redirect('/qr');}
-        if(!filter_var($url,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($url,PHP_URL_SCHEME)),['http','https'],true)){$this->flash('danger','La URL de destino no es válida.');$this->redirect('/qr/'.$publicId);}
+        if(!\App\Services\ShortLinks::validDestination($url)){$this->flash('danger','La URL de destino no es válida.');$this->redirect('/qr/'.$publicId);}
         $pdo->beginTransaction();
         try {
             $pdo->prepare('UPDATE qr_codes SET destination_url=? WHERE id=?')->execute([$url,$id]);
@@ -193,7 +193,7 @@ final class QrController extends Controller
     public function redirectDynamic(string $publicId): void
     {
         $pdo = Database::connection();
-        $q = $pdo->prepare("SELECT id,destination_url,status,deleted_at FROM qr_codes WHERE public_id=? AND mode='dynamic' LIMIT 1");
+        $q = $pdo->prepare("SELECT q.id,q.destination_url,q.status,q.deleted_at FROM qr_codes q JOIN users u ON u.id=q.user_id WHERE q.public_id=? AND q.mode='dynamic' AND u.status='active' AND u.email_verified_at IS NOT NULL LIMIT 1");
         $q->execute([$publicId]);
         $qr = $q->fetch();
 
@@ -208,8 +208,7 @@ final class QrController extends Controller
         }
 
         $destination = (string)($qr['destination_url'] ?? '');
-        $scheme = strtolower((string)parse_url($destination, PHP_URL_SCHEME));
-        if (!filter_var($destination, FILTER_VALIDATE_URL) || !in_array($scheme, ['http', 'https'], true)) {
+        if (!\App\Services\ShortLinks::validDestination($destination)) {
             error_log('[NETWORLD QR] Invalid dynamic destination for QR '.$publicId);
             http_response_code(410);
             exit('El destino de este código QR no está disponible.');
@@ -219,7 +218,7 @@ final class QrController extends Controller
             (new \App\Services\ScanTracker())->record($pdo, $qr);
         } catch (\Throwable $e) {
             // Un fallo analítico nunca debe impedir que el visitante llegue al destino.
-            error_log('[NETWORLD QR] Scan tracking: '.$e->getMessage());
+            error_log('[NETWORLD QR] Scan tracking: '.$e->getCode());
         }
 
         header('Cache-Control: no-store, no-cache, must-revalidate');

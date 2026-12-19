@@ -4,7 +4,7 @@
 
 [English guide](docs/EN.md) · [Descargas](https://github.com/networldcu/networld-qr/releases) · [Cambios](CHANGELOG.md) · [Seguridad](SECURITY.md)
 
-**1.0.0-beta.3** · Aplicación multiusuario para alojar en tu propio servidor.
+**1.0.0-beta.4** · Aplicación multiusuario para alojar en tu propio servidor.
 
 Organiza códigos QR, enlaces cortos, páginas y campañas desde el navegador o la aplicación web instalable. Cada persona dispone de un espacio propio. El administrador gestiona cuentas, límites, permisos, identidad visual y dominios. El servidor funciona sin Composer y los recursos del generador se incluyen en el proyecto.
 
@@ -35,13 +35,11 @@ location / {
 6. Introduce los datos de una base vacía. Si no existe y el usuario tiene permiso, puedes marcar Crear la base si no existe. En HestiaCP se recomienda crearla en el panel. Completa la identidad del sitio y la cuenta administradora. El asistente crea las tablas, guarda .env, elimina el código y cierra la instalación. Conserva la APP_KEY y una copia privada de .env.
 7. Entra en la web y acepta los documentos. En Administración configura identidad, textos legales y correo. Prueba el envío antes de abrir el registro o cambiar tu correo. No se necesitan comandos para instalar.
 
-## Actualizar desde Personal beta.1 o beta.2
+## Actualizar desde Personal beta.3
 
-Si estás a mitad de la instalación, sube la beta.3 en la misma carpeta de Personal, conserva storage/ y su clave. Retira el antiguo script de preparación de la carpeta bin mediante el gestor de archivos. Abre /install y utiliza el archivo que indica la pantalla. Si existe pero PHP no puede leerlo, comprueba el propietario del archivo con el proveedor de hosting.
+**Se requiere una migración.** Respalda archivos y base, pausa el tráfico y el cron e importa únicamente [002_security.sql](database/migrations/002_security.sql). Instala después el código conservando .env, storage/ y public/uploads/. Las altas pendientes de beta.3 requieren un enlace nuevo. Consulta la [guía de actualización y restauración](docs/ACTUALIZAR-beta.4.md) y [seguridad del servidor](SECURITY.md).
 
-Si Personal ya funciona, respalda la instalación y sustituye el código conservando .env, storage/ y public/uploads/. No hay migraciones SQL. No vuelvas a ejecutar el instalador. El marcador adicional storage/installed.lock se crea al completar una instalación nueva desde la beta.2.
-
-Usa siempre una instalación separada de la edición privada. Si aparece el asistente en un sitio configurado, comprueba la raíz web y los permisos antes de continuar. No elimines .env ni los archivos de bloqueo para intentar recuperar un sitio.
+En instalaciones nuevas el asistente ejecuta ambos scripts. Después retira los permisos de escritura de PHP en la raíz y el código.
 
 ### Comprobar versiones
 
@@ -53,13 +51,13 @@ Lee las notas de la versión y compara el hash del ZIP con su archivo .sha256 us
 
 En **Administración → Usuarios y permisos → Crear usuario**, escribe nombre, correo y contraseña. Elige rol y estado. Entrega las credenciales por un canal privado. El usuario puede cambiarlas desde Mi perfil. El primer inicio en web permite aceptar los documentos antes de usar /app/.
 
-En **Configurar registro**, activa o cierra las altas públicas. Los valores guardados se utilizan al registrarse y como punto de partida para las altas manuales. Las cuentas existentes conservan sus valores. El registro está cerrado inicialmente. Las altas públicas se crean como usuarios pendientes, nunca como administradores. Pueden activarse mediante el enlace enviado por correo o desde la edición de la cuenta después de comprobar la identidad.
+En **Configurar registro**, activa o cierra las altas públicas. Los valores guardados se utilizan al registrarse y como punto de partida para las altas manuales. Las cuentas existentes conservan sus valores. El registro está cerrado inicialmente. La solicitud caduca en 24 horas. La cuenta se activa cuando el destinatario elige su contraseña y acepta los documentos desde el enlace recibido. Solo se crean usuarios sin privilegios administrativos.
 
 - Un campo de cuota vacío permite uso ilimitado. Cero bloquea nuevas altas o detiene el registro mensual de escaneos. Al reducir la cuota se conservan los recursos existentes.
 - Se pueden limitar QR estáticos, dinámicos, enlaces, páginas publicadas, escaneos y días de historial de QR.
 - Los permisos controlan diseño avanzado, lotes, estadísticas, CSV de estadísticas, historial y caducidad de enlaces, generación desde enlaces y análisis avanzado. Los permisos de análisis y CSV dependen del acceso a estadísticas.
-- Los administradores tienen acceso global, incluido el contenido de códigos de otras cuentas. El rol se debe otorgar solo a personas de confianza. La propia cuenta no se puede suspender ni degradar desde la gestión de usuarios.
-- Suspender a un usuario impide acceder al panel. Comprueba por separado las redirecciones que deban quedar fuera de servicio.
+- Los administradores pueden moderar los recursos. La interfaz oculta el contenido de los códigos Wi-Fi de otras personas. El rol se debe otorgar solo a personas de confianza. La propia cuenta no se puede suspender ni degradar desde la gestión de usuarios.
+- Suspender a un usuario impide acceder al panel. Se suspenden sus QR dinámicos, enlaces y páginas públicas. Los QR estáticos ya impresos son independientes.
 
 ## Mantenimiento
 
@@ -71,6 +69,6 @@ En **Configurar registro**, activa o cierra las altas públicas. Los valores gua
 
 ## Desarrollo
 
-La gestión de accesos está en app/Services/Access.php. El esquema está en database/migrations/001_personal.sql. Las pruebas básicas se ejecutan con php tests/access.php. Consulta docs/VALIDACION.md para las comprobaciones de esta beta.
+La gestión de accesos está en app/Services/Access.php. El esquema se instala en orden desde database/migrations/. Pruebas locales con php tests/access.php, php tests/releases.php y php tests/security.php. Consulta docs/VALIDACION.md para las comprobaciones de esta beta.
 
 Los componentes QR de terceros incluyen los avisos originales, el texto MIT de Kazuhiko Arase y el archivo de licencia de qrcode-terminal en public/assets/vendor/. El código propio se distribuye bajo [Apache 2.0](LICENSE). Consulta [NOTICE](NOTICE).

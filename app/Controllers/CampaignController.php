@@ -26,8 +26,8 @@ final class CampaignController extends Controller
         $user=$this->requireAuth();Security::verifyCsrf();$name=mb_substr($this->post('name'),0,120);$description=mb_substr($this->post('description'),0,500);
         if($name===''){$this->flash('danger','Escribe un nombre para la campaña.');$this->redirect('/campaigns');}
         $pdo=Database::connection();
-        $pdo->prepare('INSERT INTO qr_campaigns(user_id,name,description) VALUES(?,?,?)')->execute([$user['id'],$name,$description!==''?$description:null]);
-        $this->audit($pdo,(int)$user['id'],'campaign.created','campaign',(int)$pdo->lastInsertId(),['name'=>$name]);
+        try { \App\Services\Policy::campaign($pdo,$user,$name,$description!==''?$description:null); }
+        catch (\DomainException $e){ $this->flash('warning',$e->getMessage()); $this->redirect('/campaigns'); }
         $this->flash('success','Campaña creada.');$this->redirect('/campaigns');
     }
     public function update(): void

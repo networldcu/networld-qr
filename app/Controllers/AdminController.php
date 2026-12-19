@@ -15,8 +15,9 @@ final class AdminController extends Controller
         $this->requireAdmin(); $pdo=Database::connection();
         $stats=['users'=>(int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn(),'active'=>(int)$pdo->query("SELECT COUNT(*) FROM users WHERE status='active'")->fetchColumn(),'pending'=>(int)$pdo->query("SELECT COUNT(*) FROM users WHERE status='pending'")->fetchColumn(),'qr'=>(int)$pdo->query('SELECT COUNT(*) FROM qr_codes WHERE deleted_at IS NULL')->fetchColumn()];
         $section=(string)($_GET['section']??'dashboard');
-        if(!in_array($section,['dashboard','users','mail','audit','legal','updates'],true)) $section='dashboard';
+        if(!in_array($section,['dashboard','users','mail','audit','legal','updates','security'],true)) $section='dashboard';
         $data=['title'=>'Administración','adminSection'=>$section,'stats'=>$stats];
+        if($section==='security') $data['limits']=\App\Services\Policy::settings($pdo);
         if($section==='dashboard'){
             $days=(int)($_GET['analytics_days']??30);
             $data['analytics']=\App\Services\AdminAnalytics::report($pdo,in_array($days,[7,30,90],true)?$days:30);
@@ -38,6 +39,17 @@ final class AdminController extends Controller
         if($section==='legal') $data['legalDocuments']=\App\Services\LegalDocuments::all();
         $this->render('admin/index',$data);
     }
+    public function security(): void
+    {
+        $admin=$this->requireAdmin();
+        Security::verifyCsrf();
+        try {
+            \App\Services\Policy::save(Database::connection(),(int)$admin['id'],$_POST);
+            $this->flash('success','Límites de seguridad actualizados.');
+        } catch (\DomainException $e){ $this->flash('warning',$e->getMessage()); }
+        $this->redirect('/admin?section=security');
+    }
+
     public function checkUpdates(): void
     {
         $this->requireAdmin();
@@ -124,7 +136,7 @@ final class AdminController extends Controller
         $clause=' WHERE '.implode(' AND ',$where);
         $count=$pdo->prepare('SELECT COUNT(*) FROM qr_codes q JOIN users u ON u.id=q.user_id'.$clause);$count->execute($params);$total=(int)$count->fetchColumn();
         $perPage=30;$pages=max(1,(int)ceil($total/$perPage));$page=max(1,min($pages,(int)($_GET['page']??1)));$offset=($page-1)*$perPage;
-        $sql='SELECT q.id,q.public_id,q.name,q.type,q.mode,q.status,q.destination_url,q.created_at,q.deleted_at,u.full_name,u.email FROM qr_codes q JOIN users u ON u.id=q.user_id'.$clause.' ORDER BY q.id DESC LIMIT '.$perPage.' OFFSET '.$offset;
+        $sql='SELECT q.id,q.public_id,q.name,q.type,q.mode,q.status,q.destination_url,q.created_at,q.deleted_at,u.full_name AS owner_name,u.email FROM qr_codes q JOIN users u ON u.id=q.user_id'.$clause.' ORDER BY q.id DESC LIMIT '.$perPage.' OFFSET '.$offset;
         $stmt=$pdo->prepare($sql);$stmt->execute($params);$codes=$stmt->fetchAll();
         $totals=['all'=>(int)$pdo->query('SELECT COUNT(*) FROM qr_codes WHERE deleted_at IS NULL')->fetchColumn(),'dynamic'=>(int)$pdo->query("SELECT COUNT(*) FROM qr_codes WHERE deleted_at IS NULL AND mode='dynamic'")->fetchColumn(),'static'=>(int)$pdo->query("SELECT COUNT(*) FROM qr_codes WHERE deleted_at IS NULL AND mode='static'")->fetchColumn(),'deleted'=>(int)$pdo->query('SELECT COUNT(*) FROM qr_codes WHERE deleted_at IS NOT NULL')->fetchColumn()];
         $this->render('admin/qr-index',['title'=>'Gestión global de QR','codes'=>$codes,'term'=>$term,'mode'=>$mode,'status'=>$status,'total'=>$total,'page'=>$page,'pages'=>$pages,'totals'=>$totals]);
@@ -135,6 +147,11 @@ final class AdminController extends Controller
         $this->requireAdmin();$pdo=Database::connection();
         $q=$pdo->prepare('SELECT q.*,u.full_name owner_name,u.email owner_email,u.role owner_role,u.can_design,c.name campaign_name FROM qr_codes q JOIN users u ON u.id=q.user_id LEFT JOIN qr_campaigns c ON c.id=q.campaign_id WHERE q.public_id=? LIMIT 1');$q->execute([$publicId]);$qr=$q->fetch();
         if(!$qr){http_response_code(404);exit('Código QR no encontrado.');}
+        if ($qr['type']==='wifi' && (int)$qr['user_id']!==(int)$_SESSION['user']['id']) {
+            unset($qr['payload_json'],$qr['design_json']);
+            $this->render('admin/qr-private',['title'=>'Código Wi-Fi','qr'=>$qr]);
+            return;
+        }
         $app=require dirname(__DIR__,2).'/config/app.php';$stored=WifiPayload::read($qr);
         $qrContent=$qr['mode']==='dynamic'?$app['url'].'/r/'.$qr['public_id']:($stored['content']??'');
         $design=json_decode((string)$qr['design_json'],true)?:['foreground'=>'#111827','background'=>'#ffffff'];
@@ -147,18 +164,21 @@ final class AdminController extends Controller
         $admin=$this->requireAdmin();Security::verifyCsrf();$pdo=Database::connection();
         $q=$pdo->prepare('SELECT * FROM qr_codes WHERE public_id=? AND deleted_at IS NULL LIMIT 1');$q->execute([$publicId]);$qr=$q->fetch();
         if(!$qr){$this->flash('danger','El código QR no existe o está en la papelera.');$this->redirect('/admin/qr');}
+        if ($qr['type']==='wifi' && (int)$qr['user_id']!==(int)$admin['id']){
+            http_response_code(403); exit('Solo el titular puede editar el contenido Wi-Fi.');
+        }
         $name=mb_substr(trim((string)($_POST['name']??'')),0,120);
         if($name===''){$this->flash('danger','El nombre del QR no puede estar vacío.');$this->redirect('/admin/qr/'.$publicId);}
         $details=['name_changed'=>$name!==$qr['name']];$pdo->beginTransaction();
         try{
             if($qr['mode']==='dynamic'){
                 $url=trim((string)($_POST['destination_url']??''));
-                if(strlen($url)>3000||!filter_var($url,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($url,PHP_URL_SCHEME)),['http','https'],true))throw new \InvalidArgumentException('La URL de destino no es válida.');
+                if(!\App\Services\ShortLinks::validDestination($url))throw new \InvalidArgumentException('La URL de destino no es válida.');
                 if($url!==$qr['destination_url']){$pdo->prepare('UPDATE qr_codes SET destination_url=?,name=? WHERE id=?')->execute([$url,$name,$qr['id']]);$pdo->prepare('INSERT INTO qr_destinations(qr_id,destination_url) VALUES(?,?)')->execute([$qr['id'],$url]);$details['destination_changed']=true;}else{$pdo->prepare('UPDATE qr_codes SET name=? WHERE id=?')->execute([$name,$qr['id']]);$details['destination_changed']=false;}
             }else{
                 $content=trim((string)($_POST['content']??''));
                 if($content===''||strlen($content)>2900)throw new \InvalidArgumentException('El contenido estático debe tener entre 1 y 2900 caracteres.');
-                if($qr['type']==='url'&&(!filter_var($content,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($content,PHP_URL_SCHEME)),['http','https'],true)))throw new \InvalidArgumentException('El contenido de un QR URL debe ser una dirección http:// o https:// válida.');
+                if($qr['type']==='url'&&(!\App\Services\ShortLinks::validDestination($content)))throw new \InvalidArgumentException('El contenido de un QR URL debe ser una dirección http:// o https:// válida.');
                 $payload=WifiPayload::read($qr);$old=(string)($payload['content']??'');if($old!==$content) $payload=['content'=>$content];
                 $json=json_encode($payload,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
                 if($qr['type']==='wifi') $json=WifiPayload::seal($json,(int)$qr['user_id'],$publicId);

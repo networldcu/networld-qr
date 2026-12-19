@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.0.0-beta.3';
+const APP_VERSION = '1.0.0-beta.4';
 const CACHE_PREFIX = 'networld-personal-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${APP_VERSION}`;
 const SHELL = [

@@ -50,7 +50,7 @@ final class ApiController
         if(!filter_var($email,FILTER_VALIDATE_EMAIL)||$password==='')$this->out(['ok'=>false,'error'=>'invalid_input','message'=>'Introduce correo y contraseña.'],422);
         if(!AccountSecurity::allow(Database::connection(),$email))$this->out(['ok'=>false,'error'=>'rate_limit','message'=>'Demasiados intentos. Vuelve a intentarlo en 15 minutos.'],429);
         $q=Database::connection()->prepare('SELECT session_version,id,email,password_hash,full_name,role,status,email_verified_at,terms_version,privacy_version FROM users WHERE email=? LIMIT 1');$q->execute([$email]);$u=$q->fetch();
-        if(!$u||!password_verify($password,$u['password_hash'])){usleep(250000);$this->out(['ok'=>false,'error'=>'invalid_credentials','message'=>'Correo o contraseña incorrectos.'],401);}
+        if(!AccountSecurity::matches($u,$password)){usleep(250000);$this->out(['ok'=>false,'error'=>'invalid_credentials','message'=>'Correo o contraseña incorrectos.'],401);}
         if($u['status']!=='active'||empty($u['email_verified_at']))$this->out(['ok'=>false,'error'=>'account_unavailable','message'=>'La cuenta no está activa o no ha verificado su correo.'],403);
         $legal=LegalDocuments::all(); if(($u['terms_version']??'')!==$legal['terms']['version']||($u['privacy_version']??'')!==$legal['privacy']['version']) $this->out(['ok'=>false,'error'=>'legal_acceptance_required','message'=>'Antes de usar la app, inicia sesión en la web y acepta los documentos legales vigentes.'],428);
         AccountSecurity::signedIn(Database::connection(),$email,(int)$u['session_version']); $_SESSION['user']=['id'=>(int)$u['id'],'email'=>$u['email'],'full_name'=>$u['full_name'],'role'=>$u['role']];
@@ -86,24 +86,31 @@ final class ApiController
         $current=(string)($d['current_password']??''); $new=(string)($d['new_password']??''); $confirm=(string)($d['password_confirmation']??'');
         if($name===''||mb_strlen($name)>120||!filter_var($email,FILTER_VALIDATE_EMAIL)||mb_strlen($email)>190)$this->out(['ok'=>false,'message'=>'Comprueba el nombre y el correo electrónico.'],422);
         $q=$pdo->prepare('SELECT password_hash,email,full_name FROM users WHERE id=?');$q->execute([$u['id']]);$old=$q->fetch();
-        if(!$old||!password_verify($current,$old['password_hash']))$this->out(['ok'=>false,'message'=>'La contraseña actual no es correcta.'],422);
+        if(!AccountSecurity::allow($pdo,'profile:'.$u['id'])||!$old||!password_verify($current,$old['password_hash']))$this->out(['ok'=>false,'message'=>'La contraseña actual no es correcta.'],422);
         $emailChanged=!hash_equals(mb_strtolower($old['email']),$email);
         if($emailChanged){$q=$pdo->prepare('SELECT id FROM users WHERE email=? AND id<>? LIMIT 1');$q->execute([$email,$u['id']]);if($q->fetch())$this->out(['ok'=>false,'message'=>'Ese correo ya está asociado a otra cuenta.'],409);}
-        if($new!==''&&(strlen($new)<12||$new!==$confirm))$this->out(['ok'=>false,'message'=>'La nueva contraseña debe tener al menos 12 caracteres y ambas contraseñas deben coincidir.'],422);
+        if($new!==''&&(!\App\Services\Policy::password($new)||$new!==$confirm))$this->out(['ok'=>false,'message'=>\App\Services\Policy::PASSWORD],422);
         $token=null;
         try{
             $pdo->beginTransaction();
             AccountSecurity::lockProfile($pdo,(int)$u['id'],$old);
-            if($emailChanged || $new!=='') AccountSecurity::revoke($pdo,(int)$u['id']);
-            if($new!=='')$pdo->prepare('UPDATE users SET full_name=?,email=?,password_hash=? WHERE id=?')->execute([$name,$email,password_hash($new,PASSWORD_DEFAULT),$u['id']]);
-            else $pdo->prepare('UPDATE users SET full_name=?,email=? WHERE id=?')->execute([$name,$email,$u['id']]);
+            if($new!=='') AccountSecurity::revoke($pdo,(int)$u['id']);
+            if($new!=='')$pdo->prepare('UPDATE users SET full_name=?,email=?,password_hash=? WHERE id=?')->execute([$name,$old['email'],password_hash($new,PASSWORD_DEFAULT),$u['id']]);
+            else $pdo->prepare('UPDATE users SET full_name=?,email=? WHERE id=?')->execute([$name,$old['email'],$u['id']]);
             $pdo->prepare('INSERT INTO user_profiles(user_id,display_name) VALUES(?,?) ON DUPLICATE KEY UPDATE display_name=VALUES(display_name)')->execute([$u['id'],$name]);
-            if($emailChanged){$token=bin2hex(random_bytes(32));$pdo->prepare('UPDATE users SET email_verified_at=NULL WHERE id=?')->execute([$u['id']]);$pdo->prepare('DELETE FROM email_verification_tokens WHERE user_id=?')->execute([$u['id']]);$pdo->prepare('INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES(?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 24 HOUR))')->execute([$u['id'],hash('sha256',$token)]);}
-            $pdo->prepare('INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,details_json) VALUES(?,?,?,?,?)')->execute([$u['id'],'account.profile_updated','user',$u['id'],json_encode(['name_changed'=>$name!==$old['full_name'],'email_changed'=>$emailChanged,'password_changed'=>$new!==''])]);
+            if($emailChanged){
+                if(!\App\Services\Policy::take($pdo,'mail-change:'.$u['id'],5,3600)) throw new \DomainException('Vuelve a intentarlo en una hora.');
+                $token=\App\Services\Verification::change($pdo,(int)$u['id'],$email);
+            }
+            $pdo->prepare('INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,details_json) VALUES(?,?,?,?,?)')->execute([$u['id'],'account.profile_updated','user',$u['id'],json_encode(['name_changed'=>$name!==$old['full_name'],'email_change_requested'=>$emailChanged,'password_changed'=>$new!==''])]);
             $pdo->commit();
-        }catch(\Throwable $e){if($pdo->inTransaction())$pdo->rollBack();error_log('[NETWORLD QR API profile] '.$e->getMessage());$this->out(['ok'=>false,'message'=>'No se pudieron guardar los cambios.'],500);}
-        if($emailChanged){$app=require dirname(__DIR__,2).'/config/app.php';$url=$app['url'].'/verify-email?token='.urlencode((string)$token);$body='<p>Hola '.Security::e($name).',</p><p>Confirma tu nueva dirección de correo para continuar utilizando NETWORLD QR.</p><p><a href="'.Security::e($url).'">Verificar correo</a></p><p>El enlace vence en 24 horas.</p>';$sent=Mailer::send($email,'Confirma tu nuevo correo · NETWORLD QR',$body);$_SESSION=[];if(ini_get('session.use_cookies')){$params=session_get_cookie_params();setcookie(session_name(),'',time()-42000,$params['path'],$params['domain'],$params['secure'],$params['httponly']);}session_destroy();$this->out(['ok'=>true,'reauth_required'=>true,'message'=>$sent?'Cambios guardados. Verifica el nuevo correo desde el enlace que te enviamos y vuelve a iniciar sesión.':'Cambios guardados, pero no pudimos enviar el enlace. Contacta con el administrador para verificar el correo.']);}
+        }catch(\Throwable $e){if($pdo->inTransaction())$pdo->rollBack();error_log('[NETWORLD QR API profile] '.$e->getCode());$this->out(['ok'=>false,'message'=>'No se pudieron guardar los cambios.'],500);}
         if($new!==''){ $_SESSION['auth_version']++; session_regenerate_id(true); }
+        if($emailChanged){
+            $sent=\App\Services\Verification::send($email,$token);
+            $message=$sent?'Confirma el cambio en el nuevo correo con tu contraseña vigente. El correo anterior sigue activo.':'No se pudo enviar el enlace. Tu correo anterior sigue activo. Reintenta el cambio.';
+            $this->out(['ok'=>true,'message'=>$message,'user'=>$this->userData((int)$u['id']),'csrf'=>Security::csrfToken()]);
+        }
         $this->out(['ok'=>true,'csrf'=>Security::csrfToken(),'user'=>$this->userData((int)$u['id']),'message'=>'Perfil actualizado correctamente.']);
     }
     public function dashboard(): void {
@@ -137,7 +144,7 @@ final class ApiController
         if($name===''||!in_array($type,['url','text','wifi','whatsapp','email','phone','sms','vcard'],true)||!in_array($mode,['static','dynamic'],true))$this->out(['ok'=>false,'message'=>'Datos de creación no válidos.'],422);
         if($mode==='dynamic'&&$type!=='url')$this->out(['ok'=>false,'message'=>'Los QR dinámicos están disponibles para direcciones web.'],422);
         $content=trim((string)($d['content']??''));$destination=null;$payload=[];$encoded='';
-        if($type==='url') {if(!filter_var($content,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($content,PHP_URL_SCHEME)),['http','https'],true)||strlen($content)>3000)$this->out(['ok'=>false,'message'=>'URL no válida.'],422);if($mode==='dynamic')$destination=$content;else{$payload=['content'=>$content];$encoded=$content;}}
+        if($type==='url') {if(!\App\Services\ShortLinks::validDestination($content))$this->out(['ok'=>false,'message'=>'URL no válida.'],422);if($mode==='dynamic')$destination=$content;else{$payload=['content'=>$content];$encoded=$content;}}
         elseif($type==='text'){if($content===''||strlen($content)>2500)$this->out(['ok'=>false,'message'=>'Texto no válido.'],422);$payload=['content'=>$content];$encoded=$content;}
         elseif($type==='whatsapp'){ $digits=preg_replace('/\D/','',(string)($d['phone']??''));$msg=trim((string)($d['message']??''));if(strlen($digits)<8||strlen($digits)>15||strlen($msg)>500)$this->out(['ok'=>false,'message'=>'Número o mensaje de WhatsApp no válido.'],422);$encoded='https://wa.me/'.$digits.($msg!==''?'?text='.rawurlencode($msg):'');$payload=['phone'=>$digits,'message'=>$msg]; }
         elseif($type==='wifi'){ $ssid=trim((string)($d['ssid']??''));$pass=(string)($d['wifi_password']??'');$security=(string)($d['wifi_security']??'WPA');if($ssid===''||strlen($ssid)>100||strlen($pass)>100||!in_array($security,['WPA','WEP','nopass'],true)||($security!=='nopass'&&$pass===''))$this->out(['ok'=>false,'message'=>'Datos Wi-Fi no válidos.'],422);$esc=static fn($x)=>str_replace(['\\',';',',',':','"'],['\\\\','\\;','\\,','\\:', '\\"'],$x);$encoded='WIFI:T:'.$security.';S:'.$esc($ssid).';'.($security==='nopass'?'':'P:'.$esc($pass).';').'H:false;;';$payload=['ssid'=>$ssid,'password'=>$pass,'security'=>$security,'hidden'=>false]; }
@@ -169,7 +176,7 @@ final class ApiController
         $this->out(['ok'=>true,'public_id'=>$public,'message'=>'Código QR creado.'],201);
     }
     public function qrDestination(string $public): void {
-        $u=$this->auth(true);$d=$this->body();$url=trim((string)($d['destination_url']??''));if(!filter_var($url,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($url,PHP_URL_SCHEME)),['http','https'],true))$this->out(['ok'=>false,'message'=>'URL de destino no válida.'],422);
+        $u=$this->auth(true);$d=$this->body();$url=trim((string)($d['destination_url']??''));if(!\App\Services\ShortLinks::validDestination($url))$this->out(['ok'=>false,'message'=>'URL de destino no válida.'],422);
         $pdo=Database::connection();$pdo->beginTransaction();$q=$pdo->prepare("SELECT id FROM qr_codes WHERE public_id=? AND user_id=? AND mode='dynamic' AND deleted_at IS NULL FOR UPDATE");$q->execute([$public,$u['id']]);$id=$q->fetchColumn();if(!$id){$pdo->rollBack();$this->out(['ok'=>false,'message'=>'QR dinámico no encontrado.'],404);}$pdo->prepare('UPDATE qr_codes SET destination_url=? WHERE id=?')->execute([$url,$id]);$pdo->prepare('INSERT INTO qr_destinations(qr_id,destination_url) VALUES(?,?)')->execute([$id,$url]);$pdo->prepare("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,details_json) VALUES(?,?,?,?,?)")->execute([$u['id'],'qr.destination_updated','qr',$id,json_encode(['host'=>parse_url($url,PHP_URL_HOST)])]);$pdo->commit();$this->out(['ok'=>true]);
     }
     public function qrToggle(string $public): void {
@@ -182,7 +189,10 @@ final class ApiController
     public function campaignCreate(): void {
         $u=$this->auth(true);$d=$this->body();$name=mb_substr(trim((string)($d['name']??'')),0,120);$description=mb_substr(trim((string)($d['description']??'')),0,500);
         if($name==='')$this->out(['ok'=>false,'message'=>'El nombre de la campaña es obligatorio.'],422);
-        $q=Database::connection()->prepare('INSERT INTO qr_campaigns(user_id,name,description) VALUES(?,?,?)');$q->execute([$u['id'],$name,$description]);$this->out(['ok'=>true,'id'=>(int)Database::connection()->lastInsertId()],201);
+        try {
+            $id=\App\Services\Policy::campaign(Database::connection(),$u,$name,$description);
+            $this->out(['ok'=>true,'id'=>$id],201);
+        } catch(\DomainException $e) { $this->out(['ok'=>false,'message'=>$e->getMessage()],429); }
     }
     public function campaignDelete(): void {
         $u=$this->auth(true);$d=$this->body();$id=(int)($d['id']??0);if($id<1)$this->out(['ok'=>false,'message'=>'Campaña no válida.'],422);

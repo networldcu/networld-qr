@@ -29,4 +29,4 @@
  </div>
 </section>
 <script src="/assets/vendor/nwqr-encoder.js"></script>
-<script>window.NWQRStudioData={content:<?= json_encode($qrContent,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT) ?>,design:<?= json_encode($design,JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT) ?>,publicId:<?= json_encode($qr['public_id']) ?>,advancedDesign:<?= $advancedDesign?'true':'false' ?>};</script><script src="/assets/qr-renderer.js?v=1.0.0-beta.3"></script><script src="/assets/qr-designer.js?v=1.0.0-beta.3"></script>
+<script nonce="<?= NW_CSP_NONCE ?>">window.NWQRStudioData={content:<?= json_encode($qrContent,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT) ?>,design:<?= json_encode($design,JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT) ?>,publicId:<?= json_encode($qr['public_id']) ?>,advancedDesign:<?= $advancedDesign?'true':'false' ?>};</script><script src="/assets/qr-renderer.js?v=1.0.0-beta.4"></script><script src="/assets/qr-designer.js?v=1.0.0-beta.4"></script>

@@ -22,14 +22,14 @@ final class ScanTracker
             return;
         }
 
-        // Los robots se registran por separado y no consumen la cuota de escaneos humanos.
-        if ($owner['role'] !== 'admin' && $owner['monthly_scans']!==null && $device !== 'bot') {
-            $used = $pdo->prepare("SELECT COUNT(*) FROM qr_scans s JOIN qr_codes q ON q.id=s.qr_id WHERE q.user_id=? AND q.deleted_at IS NULL AND s.scanned_at>=DATE_FORMAT(UTC_TIMESTAMP(),'%Y-%m-01 00:00:00') AND s.device_type<>'bot'");
-            $used->execute([(int)$owner['user_id']]);
-            if ((int)$used->fetchColumn() >= (int)$owner['monthly_scans']) {
-                return; // El visitante siempre será redirigido; solo se detiene la analítica al agotar la cuota.
-            }
+        if ($device==='bot' || TrafficAgent::automatedRequest()){
+            $pdo->prepare('INSERT INTO bot_daily(qr_id,day_utc,hits) VALUES(?,UTC_DATE(),1)
+                ON DUPLICATE KEY UPDATE hits=hits+1')->execute([$qr['id']]);
+            return;
         }
+        $ip=(string)($_SERVER['REMOTE_ADDR']??'unknown');
+        if (!Policy::take($pdo,'scan:'.$qr['id'].':'.$ip,Policy::limit('SCANS_PER_MINUTE',60),60)) return;
+        $quota=$owner['role']==='admin'?null:$owner['monthly_scans'];
 
         $visitorHash = null;
         $isNewVisitor = false;
@@ -48,6 +48,18 @@ final class ScanTracker
             $pdo->beginTransaction();
         }
         try {
+            $month=gmdate('Y-m-01');
+            $pdo->prepare('INSERT IGNORE INTO scan_usage(user_id,month_start,total) VALUES(?,?,0)')
+                ->execute([$owner['user_id'],$month]);
+            $update=$pdo->prepare('UPDATE scan_usage SET total=total+1 WHERE user_id=? AND month_start=?'
+                .($quota===null?'':' AND total<?'));
+            $args=[$owner['user_id'],$month];
+            if($quota!==null) $args[]=(int)$quota;
+            $update->execute($args);
+            if($update->rowCount()!==1){
+                if($ownsTransaction) $pdo->commit();
+                return;
+            }
             if ($visitorHash !== null) {
                 // La clave primaria evita contar dos veces al mismo visitante aproximado en el mismo día/QR,
                 // incluso si llegan dos escaneos simultáneos.

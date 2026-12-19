@@ -171,7 +171,7 @@ final class AnalyticsController extends Controller
 
     private function monthlyUsage($pdo, array $user): int
     {
-        $q = $pdo->prepare("SELECT COUNT(*) FROM qr_scans s JOIN qr_codes q ON q.id=s.qr_id WHERE q.user_id=? AND q.deleted_at IS NULL AND s.scanned_at>=DATE_FORMAT(UTC_TIMESTAMP(),'%Y-%m-01 00:00:00') AND s.device_type<>'bot'");
+        $q = $pdo->prepare("SELECT total FROM scan_usage WHERE user_id=? AND month_start=DATE_FORMAT(UTC_DATE(),'%Y-%m-01')");
         $q->execute([$user['id']]);
         return (int)$q->fetchColumn();
     }

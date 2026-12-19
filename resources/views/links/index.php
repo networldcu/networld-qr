@@ -54,4 +54,4 @@ use App\Services\ShortLinks;
     <?php endif; ?>
 </section>
 <p id="link-copy-status" class="link-copy-status" role="status"></p>
-<script src="/assets/link-copy.js?v=1.0.0-beta.3" defer></script>
+<script src="/assets/link-copy.js?v=1.0.0-beta.4" defer></script>

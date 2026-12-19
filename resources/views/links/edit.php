@@ -34,10 +34,10 @@ $code=Security::e($link['code']);
                 <?= $link['status']==='active'?'Pausar enlace':'Activar enlace' ?>
             </button>
         </form>
-        <form action="/enlaces/<?= $code ?>/estado" method="post" onsubmit="return confirm('¿Eliminar este enlace? Su URL corta dejará de responder.');">
+        <form action="/enlaces/<?= $code ?>/estado" method="post" data-nw-submit="¿Eliminar este enlace? Su URL corta dejará de responder.">
             <input type="hidden" name="_csrf" value="<?= Security::e($csrf) ?>">
             <button class="button secondary danger-text" name="operation" value="delete">Eliminar enlace</button>
         </form>
     </div>
 </section>
-<script src="/assets/link-copy.js?v=1.0.0-beta.3" defer></script>
+<script src="/assets/link-copy.js?v=1.0.0-beta.4" defer></script>

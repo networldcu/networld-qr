@@ -3,7 +3,7 @@
 <html lang="es">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <link rel="stylesheet" href="/assets/app.css?v=1.0.0-beta.3">
+    <link rel="stylesheet" href="/assets/app.css?v=1.0.0-beta.4">
     <title>Instalación de NETWORLD QR Personal</title>
 </head>
 <body class="setup-body">
@@ -58,7 +58,7 @@
         <label>Zona horaria<input name="timezone" value="UTC" required></label>
         <label>Nombre del administrador<input name="admin_name" maxlength="120" required></label>
         <label>Correo del administrador<input name="admin_email" type="email" maxlength="190" required></label>
-        <label>Contraseña del administrador<input type="password" name="admin_password" minlength="12" maxlength="72" required autocomplete="new-password"></label>
+        <label>Contraseña del administrador (mínimo 12 caracteres, máximo 72 bytes, evita claves comunes)<input type="password" name="admin_password" minlength="12" maxlength="72" required autocomplete="new-password"></label>
         <label>Repite la contraseña<input type="password" name="admin_confirmation" minlength="12" maxlength="72" required autocomplete="new-password"></label>
         <button class="button primary" type="submit">Instalar</button>
     </form>

@@ -42,6 +42,12 @@ final class ShortLinks
         return $origin . '/' . ($qr ? self::QR_PREFIX : '') . $link['code'];
     }
 
+    public static function validDestination(string $url): bool
+    {
+        try { self::destination($url); return true; }
+        catch (\DomainException) { return false; }
+    }
+
     public static function destination(string $url): string
     {
         $parts = parse_url($url);
@@ -78,6 +84,8 @@ final class ShortLinks
 
     public static function create(PDO $db,int $userId,?int $campaignId,array $origin,string $title,string $destination,?string $expires=null): array
     {
+        self::destination($destination);
+        Policy::creation($db,$userId,'links');
         $insert=$db->prepare('INSERT INTO short_links (user_id,campaign_id,code,title,destination,expires_at)
             VALUES (?,?,?,?,?,?)');
         for ($attempt=0; ; $attempt++) {
@@ -122,8 +130,11 @@ final class ShortLinks
         $query = $db->prepare($sql);
         $query->execute($params);
         $link = $query->fetch();
-        if (!$link || !$count || $link['expired']) return $link ?: null;
+        if (!$link || !self::validDestination($link['destination'])) return null;
+        if (!$count || $link['expired']) return $link;
         try {
+            $key=($qr?'linkqr:':'link:').$link['id'].':'.($_SERVER['REMOTE_ADDR']??'unknown');
+            if(!Policy::take($db,$key,Policy::limit('SCANS_PER_MINUTE',60),60)) return $link;
             $db->beginTransaction();
             $query = $db->prepare($sql . ' FOR UPDATE');
             $query->execute($params);

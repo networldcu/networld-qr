@@ -32,6 +32,7 @@ $router->post('/register',[AuthController::class,'register']);
 $router->get('/login',[AuthController::class,'loginForm']);
 $router->post('/login',[AuthController::class,'login']);
 $router->post('/logout',[AuthController::class,'logout']);
+$router->post('/verify-email',[AuthController::class,'verifyEmail']);
 $router->get('/verify-email',[AuthController::class,'verifyEmail']);
 $router->get('/forgot-password',[AuthController::class,'forgotForm']);
 $router->post('/forgot-password',[AuthController::class,'forgot']);
@@ -63,6 +64,7 @@ $router->postPattern('~^/qr/([a-f0-9]{12})/campaign$~',[QrController::class,'upd
 $router->postPattern('~^/qr/([a-f0-9]{12})/design$~',[QrController::class,'updateDesign']);
 $router->postPattern('~^/qr/([a-f0-9]{12})/toggle$~',[QrController::class,'toggle']);
 $router->getPattern('~^/r/([a-f0-9]{12})$~',[QrController::class,'redirectDynamic']);
+$router->post('/admin/security',[AdminController::class,'security']);
 $router->post('/admin/updates',[AdminController::class,'checkUpdates']);
 $router->get('/admin',[AdminController::class,'index']);
 $router->get('/admin/identidad',[BrandingController::class,'index']);

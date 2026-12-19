@@ -13,7 +13,7 @@ use App\Core\View;
         <form method="post" action="/profile/update" class="form profile-form">
             <input type="hidden" name="_csrf" value="<?= Security::e($csrf) ?>">
             <label>Nombre completo<input type="text" name="full_name" maxlength="120" required value="<?= Security::e($account['full_name']) ?>"></label>
-            <label>Correo electrónico<input type="email" name="email" maxlength="190" required value="<?= Security::e($account['email']) ?>"><small>Si lo cambias, enviaremos un enlace de verificación al nuevo correo.</small></label>
+            <label>Correo electrónico<input type="email" name="email" maxlength="190" required value="<?= Security::e($account['email']) ?>"><small>El correo actual seguirá activo hasta que confirmes el nuevo. Para reenviar el enlace, solicita el cambio otra vez.</small></label>
             <div class="profile-divider"></div><h3>Seguridad</h3>
             <label>Contraseña actual<input type="password" name="current_password" autocomplete="current-password" required></label>
             <label>Nueva contraseña <small>Opcional</small><input type="password" name="new_password" minlength="12" autocomplete="new-password"></label>

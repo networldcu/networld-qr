@@ -114,7 +114,7 @@ final class InstallController
         ShortLinks::primaryAuthority($url);
         if ($name===''||mb_strlen($name)>80||!in_array($zone,\DateTimeZone::listIdentifiers(),true)||
             $admin===''||mb_strlen($admin)>120||strlen($email)>190||!filter_var($email,FILTER_VALIDATE_EMAIL)||
-            strlen($password)<12||strlen($password)>72||strpos($password,"\0")!==false||
+            !\App\Services\Policy::password($password)||
             $password!==($_POST['admin_confirmation']??'')) {
             throw new DomainException('Revisa la identidad, el correo, la zona horaria y las contraseñas.');
         }

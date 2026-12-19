@@ -9,9 +9,7 @@ final class AccountUsage
     public static function current(PDO $db, array $user): array
     {
         $id = (int)$user['id'];
-        $query = $db->prepare("SELECT COUNT(*) FROM qr_scans s JOIN qr_codes q ON q.id=s.qr_id
-            WHERE q.user_id=? AND q.deleted_at IS NULL AND s.device_type<>'bot'
-            AND s.scanned_at>=DATE_FORMAT(UTC_TIMESTAMP(),'%Y-%m-01 00:00:00')");
+        $query = $db->prepare("SELECT total FROM scan_usage WHERE user_id=? AND month_start=DATE_FORMAT(UTC_DATE(),'%Y-%m-01')");
         $query->execute([$id]);
         $scans = (int)$query->fetchColumn();
         $query = $db->prepare('SELECT COUNT(*) FROM short_links WHERE user_id=? AND deleted_at IS NULL');

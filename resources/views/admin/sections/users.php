@@ -29,8 +29,8 @@ if($key==='pending'&&($record['status']??'')!=='pending')continue; ?><option val
 <label><?= $record?'Nueva contraseña (opcional)':'Contraseña' ?><input type="password" autocomplete="new-password" minlength="12" maxlength="72" name="password" <?= $record?'':'required' ?>></label>
 <label>Confirmar contraseña<input type="password" autocomplete="new-password" name="password_confirmation" <?= $record?'':'required' ?>></label>
 </div>
-<?php if($record && empty($record['email_verified_at'])): ?><label class="personal-check"><input type="checkbox" name="verified"> He verificado personalmente la identidad para activar esta cuenta.</label><?php endif; ?>
-<p class="muted">Usa una contraseña de al menos 12 caracteres. Comparte las credenciales por un canal privado. Los administradores tienen acceso completo a la plataforma.</p>
+<?php if($record && empty($record['email_verified_at'])): ?><label class="personal-check"><input type="checkbox" name="verified"> He verificado la identidad. Para activar esta cuenta también debo asignarle una contraseña nueva.</label><?php endif; ?>
+<p class="muted">Usa una contraseña poco común de al menos 12 caracteres y hasta 72 bytes. Comparte las credenciales por un canal privado. Los administradores tienen acceso completo a la plataforma.</p>
 <?php endif; ?>
 <h3>Límites de uso</h3>
 <p class="muted">Deja el campo vacío para uso ilimitado. El cero impide nuevas altas o detiene el conteo de escaneos. Los enlaces y QR existentes se conservan.</p>
